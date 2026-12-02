@@ -1,0 +1,1 @@
+var e=[],t={title:``,by:``,date:``,passages:[]};export{e as NRW_FACTS,t as NRW_REPORT};
