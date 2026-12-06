@@ -45,7 +45,7 @@ export function createDemoAgent(core: (...args: any[]) => Promise<any>, options:
     r.text='五法採相同期間比較。\n'+tops.join('\n')+'\n'+levels.join('；')+'。\n分歧時需核對操作與現場情況，不能以投票確認漏水。\n'+r.text;
    } else {
     r.text='綜合分數＝五種方法分數的等權平均，各占 20%。多指標方法內部權重為夜流 40%、持續性 30%、供水 15%、水壓 15%；這組權重只屬於其中一法。\n'+scored.map((x:any)=>{const cc=[...x.components].sort((a:any,b:any)=>b.points-a.points);return `${x.name}本次最大方法貢獻：${cc.filter((c:any)=>c.points===cc[0]?.points).map((c:any)=>`${c.name} ${fmt(c.points)} 分`).join('、')}；綜合 ${fmt(x.score)} 分。`}).join('\n')+'\n原始指標的因果影響須另做敏感度分析，不能將方法貢獻當成漏水原因。\n'+r.text;
-   }return r;
+   }r.kind='help';r.title=/一致/.test(q)?'五種方法的一致性比較':'風險分數與方法貢獻';r.riskEstimate=undefined;r.riskAreas=undefined;r.trend=undefined;return r;
   }
   const mapQuestion=/點選.*(位置|破管)|匯入.*閥|建議.*關.*閥|關閉這些閥|接管位置.*疑義/.test(q);
   if(mapQuestion){
@@ -58,7 +58,7 @@ export function createDemoAgent(core: (...args: any[]) => Promise<any>, options:
   if (/修復|修好|排水/.test(q) && /水質|順序|不合格/.test(q)) return reply('修復、排水與復水程序','依停復水作業要點，修復後先確認施工與閥門操作安全，再依現場高程、管網與排水設施選定排水點，辦理受控充水、排氣與沖洗排水，加強採樣檢驗。水質確認合格後才能進入後續復水確認。\n水質不合格：關閉進水，維持尚未完成復水，追查污染或施工影響，依權責處置、再排水清洗及重新採樣；檢驗合格並經人員確認後才繼續。未輸入檢驗結果一律顯示待確認，不能自動宣告合格。\n全部監測點水壓恢復正常值正負三個標準差內、復水率達 99.9% 以上，並通知村里長民代群組後，依規定確認完成復水並結報。\n目前未接實際檢驗或遠端閥控；本系統產生處置建議，不會操作現場設備。缺少高程、排水設施與合法排放資料時，排水點列待現勘。',{notes:['依提供附件：停復水作業要點六（準備與復水）、八（非計畫性）、九（公告）。採樣項目與合格判定由檢驗及業管人員依適用規定確認。']});
   if (/延長|展延/.test(q) && /通報|公告/.test(q) && /\d+\s*小時/.test(q)) {
    const hs=[...q.matchAll(/(\d+(?:\.\d+)?)\s*小時/g)].map(m=>Number(m[1]));
-   if(hs.length>=2){const planned=/(?:計畫|計劃)性/.test(q)&&!/(?:非計畫|非計劃)性/.test(q);const prefix=planned?'':'突發破管，';const first=await call(prefix+q.split(/若延長|如果延長|延長到|展延到/)[0],f,input.previous);const second=await call(`${prefix}預計 ${hs.at(-1)} 小時，依停復水規定處理`,f,first.agent?.context);second.title='停水原估與展延比較';second.text=`【原估 ${hs[0]} 小時】\n${first.text}\n\n【展延 ${hs.at(-1)} 小時】\n${second.text}\n\n派工草稿：將破管位置、候選閥位置、管材、口徑、施工安全與預計復水時間交付廠商；未知欄位列查明中。公告、通知與派工目前為待確認草稿，未連接外部發送服務。`;return second;}
+   if(hs.length>=2){const planned=/(?:計畫|計劃)性/.test(q)&&!/(?:非計畫|非計劃)性/.test(q);const prefix=planned?'':'突發破管，';const first=await call(prefix+q.split(/若延長|如果延長|延長到|展延到/)[0],f,input.previous);const second=await call(`${prefix}預計 ${hs.at(-1)} 小時，依停復水規定處理`,f,first.agent?.context);const phase=(a:any)=>a.text.split(/\n+/).filter((l:string)=>/目前按|非計畫性程序：|應成立|未達戶數|戶數／時間已達|戶數／時間未達|計畫性報核/.test(l)).join('\n');const originalText=phase(first),extendedText=phase(second);second.title='停水原估與展延比較';second.kind='help';second.incident=undefined;second.outage=undefined;second.text=`${planned?'依原提問的計畫性條件檢核。':'沿用破管 DEMO，假設為突發破管、非計畫性停水。'}原估 ${hs[0]} 小時與展延 ${hs.at(-1)} 小時分別檢核如下。\n【原估 ${hs[0]} 小時】\n${originalText}\n【展延 ${hs.at(-1)} 小時】\n${extendedText}\n無法如期復水時立即更新公告、通知用戶及通報總處；初報於接獲事件後 30 分鐘內辦理，查明中資訊後續更新，另檢核人員、水質及複合災情。\n派工草稿：將破管位置、候選閥位置、管材、口徑、施工安全與預計復水時間交付廠商；未知欄位列查明中。公告、通知與派工目前為待確認草稿，未連接外部發送服務。`;return second;}
   }
   if(/查漏|抓漏|測漏/.test(q)){const r=await call(q.replace(/查漏|抓漏|測漏/g,'檢漏').replace(/現在|目前|今天/g,''),f,input.previous);r.text=`依匯入資料截至 ${end} 的評估結果（歷史資料）：\n`+r.text;return r;}
   return core(data,input,model);
